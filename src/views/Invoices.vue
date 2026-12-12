@@ -53,6 +53,11 @@
             :label-outside="true"
           />
         </div>
+        <div class="filter-group filter-group--switch">
+          <NcCheckboxRadioSwitch :checked.sync="filterOverdueOnly" type="switch">
+            {{ t('overdueOnly') }}
+          </NcCheckboxRadioSwitch>
+        </div>
       </div>
 
       <NcEmptyContent
@@ -85,7 +90,15 @@
               <td>{{ caseName(invoice.caseId) }}</td>
               <td>{{ formatDate(invoice.issueDate) }}</td>
               <td class="price">{{ formatPrice(invoice.totalCents) }}</td>
-              <td>{{ statusLabel(invoice.status) }}</td>
+              <td>
+                <span v-if="isOverdue(invoice)" class="badge badge--overdue">
+                  {{ t('overdue') }} ({{ overdueDays(invoice) }}&nbsp;{{ t('overdueDays') }})
+                </span>
+                <span v-else>{{ statusLabel(invoice.status) }}</span>
+                <span v-if="dunningLevelOf(invoice)" class="badge badge--dunning">
+                  {{ dunningLevelShort(dunningLevelOf(invoice)) }}
+                </span>
+              </td>
               <td class="actions">
                 <NcButton
                   type="tertiary-no-background"
@@ -125,6 +138,17 @@
                 >
                   <template #icon>
                     <CodeJson :size="18" />
+                  </template>
+                </NcButton>
+                <NcButton
+                  v-if="invoice.status !== 'paid'"
+                  type="tertiary-no-background"
+                  :aria-label="t('dunningAction')"
+                  :title="t('dunningAction')"
+                  @click="openDunningModal(invoice)"
+                >
+                  <template #icon>
+                    <BellRingOutline :size="18" />
                   </template>
                 </NcButton>
                 <NcButton
@@ -258,13 +282,163 @@
         </template>
       </div>
     </NcModal>
+
+    <NcModal v-if="showDunningModal" size="normal" @close="closeDunningModal">
+      <div class="modal__content">
+        <h2>{{ t('dunningModalTitle') }} – {{ dunningTarget?.number || '–' }}</h2>
+        <p class="hint">
+          {{ t('total') }}: {{ formatPrice(dunningTarget?.totalCents) }}
+          <template v-if="dunningTarget?.dueDate">
+            · {{ t('dueOn') }}: {{ formatDate(dunningTarget.dueDate) }}
+          </template>
+        </p>
+
+        <h3>{{ t('dunningExisting') }}</h3>
+        <NcLoadingIcon v-if="loadingDunnings" />
+        <p v-else-if="dunnings.length === 0" class="hint">{{ t('dunningNone') }}</p>
+        <table v-else class="table compact">
+          <thead>
+            <tr>
+              <th>{{ t('dunningLevel') }}</th>
+              <th>{{ t('date') }}</th>
+              <th>{{ t('dunningDeadline') }}</th>
+              <th class="price">{{ t('dunningFee') }}</th>
+              <th class="actions">{{ t('actions') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="entry in dunnings" :key="entry.id">
+              <td>{{ dunningLevelLabel(entry.level) }}</td>
+              <td>{{ formatDate(entry.issueDate) }}</td>
+              <td>{{ formatDate(entry.deadline) }}</td>
+              <td class="price">{{ entry.feeCents ? formatPrice(entry.feeCents) : '–' }}</td>
+              <td class="actions">
+                <NcButton
+                  type="tertiary-no-background"
+                  :aria-label="t('downloadPdf')"
+                  :title="t('downloadPdf')"
+                  @click="downloadDunningPdf(entry)"
+                >
+                  <template #icon>
+                    <DownloadBoxOutline :size="18" />
+                  </template>
+                </NcButton>
+                <NcButton
+                  v-if="isDirectEmail"
+                  type="tertiary-no-background"
+                  :aria-label="t('dunningSend')"
+                  :title="t('dunningSend')"
+                  @click="openSendDunningModal(entry)"
+                >
+                  <template #icon>
+                    <EmailOutline :size="18" />
+                  </template>
+                </NcButton>
+                <NcButton
+                  type="tertiary-no-background"
+                  :aria-label="t('dunningDelete')"
+                  :title="t('dunningDelete')"
+                  @click="removeDunning(entry)"
+                >
+                  <template #icon>
+                    <TrashCanOutline :size="18" />
+                  </template>
+                </NcButton>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <template v-if="nextDunningLevel <= 3">
+          <h3>{{ t('dunningCreateTitle') }}: {{ dunningLevelLabel(nextDunningLevel) }}</h3>
+          <div class="dunning-form">
+            <NcTextField
+              :label="t('dunningDeadlineLabel')"
+              type="text"
+              placeholder="YYYY-MM-DD"
+              :value.sync="dunningDeadline"
+            />
+            <NcTextField
+              :label="t('dunningFeeLabel')"
+              type="text"
+              placeholder="0,00"
+              :value.sync="dunningFee"
+            />
+          </div>
+          <label class="email-body-label">{{ t('dunningNoteLabel') }}</label>
+          <textarea v-model="dunningNote" class="email-body-input" rows="3"></textarea>
+          <p class="hint">{{ t('dunningTextHint') }}</p>
+          <div class="actions">
+            <NcButton type="primary" :disabled="creatingDunning" @click="createDunningNow">
+              {{ t('dunningCreate') }}
+            </NcButton>
+            <NcButton type="secondary" @click="closeDunningModal">{{ t('close') }}</NcButton>
+            <span v-if="creatingDunning" class="hint">{{ t('saving') }}</span>
+            <span v-if="dunningError" class="error">{{ dunningError }}</span>
+          </div>
+        </template>
+        <template v-else>
+          <p class="hint">{{ t('dunningMaxReached') }}</p>
+          <div class="actions">
+            <NcButton type="secondary" @click="closeDunningModal">{{ t('close') }}</NcButton>
+            <span v-if="dunningError" class="error">{{ dunningError }}</span>
+          </div>
+        </template>
+      </div>
+    </NcModal>
+
+    <NcModal v-if="showSendDunningModal" size="normal" @close="closeSendDunningModal">
+      <div class="modal__content">
+        <h2>{{ t('sendDunningModalTitle') }}</h2>
+        <p>{{ directDeliveryHint }}</p>
+        <div class="email-preview">
+          <NcTextField
+            :label="t('recipient')"
+            :value.sync="sendDunningRecipients"
+            :label-outside="true"
+            :placeholder="t('recipientPlaceholder')"
+          />
+          <p v-if="!parsedDunningRecipients.length" class="error">
+            {{ t('noRecipientHint') }}
+          </p>
+          <p v-if="effectiveFromEmail"><strong>{{ t('sender') }}:</strong> {{ effectiveFromEmail }}</p>
+          <p v-if="effectiveReplyToEmail"><strong>{{ t('replyTo') }}:</strong> {{ effectiveReplyToEmail }}</p>
+          <NcTextField
+            :label="t('subject')"
+            :value.sync="sendDunningSubject"
+            :label-outside="true"
+          />
+          <label class="email-body-label">{{ t('emailBody') }}</label>
+          <textarea
+            v-model="sendDunningBody"
+            class="email-body-input"
+            rows="10"
+          ></textarea>
+        </div>
+        <div class="actions">
+          <NcButton
+            type="primary"
+            :disabled="!parsedDunningRecipients.length || sendingDunning"
+            @click="sendDunningDirect"
+          >
+            {{ t('sendEmail') }}
+          </NcButton>
+          <NcButton type="secondary" @click="closeSendDunningModal">{{ t('cancel') }}</NcButton>
+          <span v-if="sendingDunning" class="hint">{{ t('sending') }}</span>
+          <span v-if="sentDunningEmail" class="success">{{ t('sent') }}</span>
+          <span v-if="sendDunningError" class="error">{{ sendDunningError }}</span>
+        </div>
+      </div>
+    </NcModal>
   </section>
 </template>
 
 <script>
 import { NcButton, NcEmptyContent, NcLoadingIcon, NcModal } from '@nextcloud/vue'
+import NcCheckboxRadioSwitch from '@nextcloud/vue/dist/Components/NcCheckboxRadioSwitch.mjs'
 import NcSelect from '@nextcloud/vue/dist/Components/NcSelect.mjs'
 import NcTextField from '@nextcloud/vue/dist/Components/NcTextField.mjs'
+import BellRingOutline from 'vue-material-design-icons/BellRingOutline.vue'
 import CheckCircleOutline from 'vue-material-design-icons/CheckCircleOutline.vue'
 import CodeJson from 'vue-material-design-icons/CodeJson.vue'
 import DownloadBoxOutline from 'vue-material-design-icons/DownloadBoxOutline.vue'
@@ -280,6 +454,14 @@ import {
   updateInvoice,
 } from '../api/invoices'
 import { getInvoiceItems } from '../api/invoiceItems'
+import {
+  createDunning,
+  deleteDunning,
+  getDunningPdfUrl,
+  getDunningSummary,
+  getDunnings,
+  sendDunningEmail,
+} from '../api/dunnings'
 import { getCases } from '../api/cases'
 import { getCustomers } from '../api/customers'
 import { getCompany, getEmailBehavior, getTexts } from '../api/settings'
@@ -288,11 +470,13 @@ export default {
   name: 'Invoices',
   components: {
     NcButton,
+    NcCheckboxRadioSwitch,
     NcEmptyContent,
     NcLoadingIcon,
     NcModal,
     NcSelect,
     NcTextField,
+    BellRingOutline,
     CheckCircleOutline,
     CodeJson,
     DownloadBoxOutline,
@@ -327,6 +511,25 @@ export default {
       sendInvoiceError: '',
       sendingInvoice: false,
       sentInvoiceEmail: false,
+      filterOverdueOnly: false,
+      dunningSummary: {},
+      showDunningModal: false,
+      dunningTarget: null,
+      dunnings: [],
+      loadingDunnings: false,
+      creatingDunning: false,
+      dunningDeadline: '',
+      dunningFee: '',
+      dunningNote: '',
+      dunningError: '',
+      showSendDunningModal: false,
+      sendDunningTarget: null,
+      sendDunningRecipients: '',
+      sendDunningSubject: '',
+      sendDunningBody: '',
+      sendDunningError: '',
+      sendingDunning: false,
+      sentDunningEmail: false,
     }
   },
   computed: {
@@ -364,6 +567,9 @@ export default {
         if (to && (!invoice.issueDate || invoice.issueDate > to)) {
           return false
         }
+        if (this.filterOverdueOnly && !this.isOverdue(invoice)) {
+          return false
+        }
         return true
       })
 
@@ -397,6 +603,16 @@ export default {
     effectiveReplyToEmail() {
       return (this.emailBehavior?.effectiveReplyToEmail || '').trim()
     },
+    nextDunningLevel() {
+      const max = this.dunnings.reduce((acc, entry) => Math.max(acc, entry.level || 0), 0)
+      return max + 1
+    },
+    parsedDunningRecipients() {
+      return (this.sendDunningRecipients || '')
+        .split(/[,;\s]+/)
+        .map((entry) => entry.trim())
+        .filter((entry) => /.+@.+\..+/.test(entry))
+    },
   },
   async mounted() {
     await this.load()
@@ -409,13 +625,14 @@ export default {
       this.loading = true
       this.error = ''
       try {
-        const [invoices, customers, cases, texts, emailBehavior, company] = await Promise.all([
+        const [invoices, customers, cases, texts, emailBehavior, company, dunningSummary] = await Promise.all([
           getInvoices(),
           getCustomers(),
           getCases(),
           getTexts(),
           getEmailBehavior(),
           getCompany().catch(() => null),
+          getDunningSummary().catch(() => ({})),
         ])
         this.invoices = Array.isArray(invoices) ? invoices : []
         this.customers = Array.isArray(customers) ? customers : []
@@ -423,6 +640,7 @@ export default {
         this.texts = texts || {}
         this.emailBehavior = emailBehavior || { mode: 'manual' }
         this.company = company || null
+        this.dunningSummary = dunningSummary && typeof dunningSummary === 'object' ? dunningSummary : {}
       } catch (e) {
         this.error = this.t('loadError')
       } finally {
@@ -719,6 +937,216 @@ export default {
     customerName(id) {
       return this.customerMap.get(id)?.company || '–'
     },
+    isOverdue(invoice) {
+      if (!invoice || invoice.status === 'paid' || !invoice.dueDate) {
+        return false
+      }
+      return invoice.dueDate * 1000 < Date.now()
+    },
+    overdueDays(invoice) {
+      if (!this.isOverdue(invoice)) {
+        return 0
+      }
+      return Math.max(1, Math.floor((Date.now() / 1000 - invoice.dueDate) / 86400))
+    },
+    dunningLevelOf(invoice) {
+      return this.dunningSummary?.[invoice.id]?.maxLevel || 0
+    },
+    dunningLevelLabel(level) {
+      switch (level) {
+        case 1:
+          return this.t('dunningLevel1')
+        case 2:
+          return this.t('dunningLevel2')
+        case 3:
+          return this.t('dunningLevel3')
+        default:
+          return `${level}`
+      }
+    },
+    dunningLevelShort(level) {
+      switch (level) {
+        case 1:
+          return this.t('dunningLevel1Short')
+        case 2:
+          return this.t('dunningLevel2Short')
+        case 3:
+          return this.t('dunningLevel3Short')
+        default:
+          return `${level}`
+      }
+    },
+    async openDunningModal(invoice) {
+      this.dunningTarget = invoice
+      this.dunningError = ''
+      this.dunningNote = ''
+      this.dunningFee = ''
+      this.dunningDeadline = this.defaultDunningDeadline()
+      this.dunnings = []
+      this.showDunningModal = true
+      await this.loadDunnings(invoice.id)
+    },
+    closeDunningModal() {
+      this.showDunningModal = false
+      this.dunningTarget = null
+      this.dunnings = []
+      this.dunningError = ''
+      this.creatingDunning = false
+    },
+    defaultDunningDeadline() {
+      const date = new Date()
+      date.setDate(date.getDate() + 14)
+      const month = `${date.getMonth() + 1}`.padStart(2, '0')
+      const day = `${date.getDate()}`.padStart(2, '0')
+      return `${date.getFullYear()}-${month}-${day}`
+    },
+    async loadDunnings(invoiceId) {
+      this.loadingDunnings = true
+      try {
+        const items = await getDunnings(invoiceId)
+        this.dunnings = Array.isArray(items) ? items : []
+      } catch (e) {
+        this.dunnings = []
+        this.dunningError = this.t('dunningLoadError')
+      } finally {
+        this.loadingDunnings = false
+      }
+    },
+    parseFeeCents(value) {
+      const normalized = String(value || '').trim().replace(/\./g, '').replace(',', '.')
+      if (normalized === '') {
+        return null
+      }
+      const amount = Number.parseFloat(normalized)
+      if (Number.isNaN(amount) || amount < 0) {
+        return null
+      }
+      return Math.round(amount * 100)
+    },
+    async createDunningNow() {
+      if (!this.dunningTarget) {
+        return
+      }
+      this.creatingDunning = true
+      this.dunningError = ''
+      try {
+        await createDunning(this.dunningTarget.id, {
+          deadline: this.dunningDeadline ? this.dateInputToUnix(this.dunningDeadline) : null,
+          feeCents: this.parseFeeCents(this.dunningFee),
+          note: this.dunningNote || null,
+        })
+        this.dunningNote = ''
+        this.dunningFee = ''
+        await this.loadDunnings(this.dunningTarget.id)
+        await this.refreshDunningSummary()
+      } catch (e) {
+        this.dunningError = e?.response?.data?.message || this.t('dunningCreateError')
+      } finally {
+        this.creatingDunning = false
+      }
+    },
+    async removeDunning(entry) {
+      if (!window.confirm(this.t('dunningDeleteConfirm'))) {
+        return
+      }
+      try {
+        await deleteDunning(entry.id)
+        this.dunnings = this.dunnings.filter((item) => item.id !== entry.id)
+        await this.refreshDunningSummary()
+      } catch (e) {
+        this.dunningError = this.t('dunningDeleteError')
+      }
+    },
+    async refreshDunningSummary() {
+      try {
+        const summary = await getDunningSummary()
+        this.dunningSummary = summary && typeof summary === 'object' ? summary : {}
+      } catch (e) {
+        // badge refresh is non-critical
+      }
+    },
+    downloadDunningPdf(entry) {
+      window.open(getDunningPdfUrl(entry.id), '_blank')
+    },
+    openSendDunningModal(entry) {
+      if (!this.dunningTarget) {
+        return
+      }
+      this.sendDunningTarget = entry
+      this.sendDunningError = ''
+      this.sentDunningEmail = false
+      const emailData = this.buildDunningEmailData(this.dunningTarget, entry)
+      this.sendDunningRecipients = (emailData.to || []).join(', ')
+      this.sendDunningSubject = emailData.subject || ''
+      this.sendDunningBody = emailData.body || ''
+      this.showSendDunningModal = true
+    },
+    closeSendDunningModal() {
+      this.showSendDunningModal = false
+      this.sendDunningTarget = null
+      this.sendDunningRecipients = ''
+      this.sendDunningSubject = ''
+      this.sendDunningBody = ''
+      this.sendDunningError = ''
+      this.sendingDunning = false
+      this.sentDunningEmail = false
+    },
+    buildDunningEmailData(invoice, dunning) {
+      const customer = this.customers.find((entry) => entry.id === invoice.customerId)
+      const caseItem = this.cases.find((entry) => entry.id === invoice.caseId)
+      const contact = (customer?.contactName || '').trim()
+      const salutation = contact
+        ? this.t('salutationContact').replace('{name}', contact)
+        : this.t('salutationDefault')
+      const feeCents = dunning.feeCents || 0
+      const context = {
+        invoiceNumber: invoice.number || '',
+        dunningLevel: this.dunningLevelLabel(dunning.level),
+        customerName: customer?.company || '',
+        customerContact: contact,
+        customerSalutation: salutation,
+        caseName: caseItem?.name || '',
+        total: this.formatPrice((invoice.totalCents || 0) + feeCents),
+        deadline: dunning.deadline
+          ? new Date(dunning.deadline * 1000).toLocaleDateString('de-DE')
+          : '',
+        issueDate: invoice.issueDate
+          ? new Date(invoice.issueDate * 1000).toLocaleDateString('de-DE')
+          : '',
+      }
+
+      const subjectTemplate = this.texts?.dunningEmailSubject || this.t('dunningDefaultEmailSubject')
+      const bodyTemplate = this.texts?.dunningEmailBody || this.t('dunningDefaultEmailBody')
+      const recipients = this.buildInvoiceRecipients(caseItem, customer)
+      return {
+        to: recipients,
+        subject: this.applyTemplate(subjectTemplate, context),
+        body: this.applyTemplate(bodyTemplate, context),
+      }
+    },
+    async sendDunningDirect() {
+      if (!this.sendDunningTarget) {
+        return
+      }
+      this.sendingDunning = true
+      this.sendDunningError = ''
+      this.sentDunningEmail = false
+      try {
+        await sendDunningEmail(this.sendDunningTarget.id, {
+          to: this.parsedDunningRecipients,
+          subject: this.sendDunningSubject,
+          body: this.sendDunningBody,
+        })
+        this.sentDunningEmail = true
+        window.setTimeout(() => {
+          this.closeSendDunningModal()
+        }, 700)
+      } catch (e) {
+        this.sendDunningError = e?.response?.data?.message || this.t('sendError')
+      } finally {
+        this.sendingDunning = false
+      }
+    },
     caseName(id) {
       const item = this.caseMap.get(id)
       if (!item) {
@@ -766,6 +1194,43 @@ export default {
 .filter-group {
   min-width: 200px;
   flex: 1 1 220px;
+}
+
+.filter-group--switch {
+  display: flex;
+  align-items: center;
+  min-width: 160px;
+  flex: 0 1 auto;
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.badge--overdue {
+  background: rgba(185, 28, 28, 0.12);
+  color: var(--color-error, #b91c1c);
+}
+
+.badge--dunning {
+  background: rgba(180, 83, 9, 0.14);
+  color: #b45309;
+  margin-left: 6px;
+}
+
+.dunning-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+}
+
+.dunning-form > * {
+  flex: 1 1 200px;
 }
 
 .table {

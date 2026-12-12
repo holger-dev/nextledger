@@ -107,7 +107,7 @@
               <tr :key="entry.id">
                 <td>{{ formatLogTime(entry.createdAt) }}</td>
                 <td>
-                  {{ entry.documentType === 'offer' ? t('mailLogOffer') : t('mailLogInvoice') }}
+                  {{ mailLogTypeLabel(entry.documentType) }}
                   {{ entry.documentNumber || '–' }}
                 </td>
                 <td class="recipients">{{ entry.recipients || '–' }}</td>
@@ -221,6 +221,15 @@ export default {
       } catch (e) {
         this.mailLog = []
       }
+    },
+    mailLogTypeLabel(documentType) {
+      if (documentType === 'offer') {
+        return this.t('mailLogOffer')
+      }
+      if (documentType === 'dunning') {
+        return this.t('mailLogDunning')
+      }
+      return this.t('mailLogInvoice')
     },
     formatLogTime(timestamp) {
       if (!timestamp) {

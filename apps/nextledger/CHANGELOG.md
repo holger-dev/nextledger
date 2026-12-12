@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+## 1.8.0
+**Zahlungsfristen & Mahnwesen** — invoices can now be tracked past their due date and dunned directly from NextLedger.
+
+- **Overdue tracking**: open invoices past their due date are flagged as *Überfällig* in the invoice list (with days overdue) and can be filtered with a new "Nur überfällige" switch.
+- **Dunning notices (Mahnungen)**: per invoice, up to three escalation levels can be created — Zahlungserinnerung, 1. Mahnung, 2. Mahnung — each with its own payment deadline, optional dunning fee, and an optional free-text note. The invoice list shows a badge with the highest level issued.
+- **Dunning PDFs** use the same per-company layout as invoices and offers (logo, company block, document language, fonts, footer with bank details) and list the referenced invoice, the open amount, the fee, the total due, and the new payment deadline. PDFs are auto-stored in Files when PDF backup is enabled.
+- **Direct email dispatch** of dunning notices with editable recipients/subject/body, template placeholders (`{{invoiceNumber}}`, `{{dunningLevel}}`, `{{total}}`, `{{deadline}}`, …), and full integration with the delivery log (Versandprotokoll) including surfaced SMTP errors.
+- **Configurable texts**: intro texts per dunning level and the dunning email subject/body template can be customized per company under Settings → Texte; empty fields fall back to sensible defaults in the company's document language (DE/EN).
+- Schema: migration `Version0026Date20261212` adds the `nl_dunning` table and five text columns on `nl_texts`.
+
+## 1.7.3
+
 ## 1.7.3
 - Add an **email delivery log**: every direct-send attempt (invoice and offer, success and failure) is recorded per company and shown under Settings → E-Mailverhalten → Versandprotokoll, including the mail server's error message. Migration `Version0025Date20260924` creates `nl_mail_log`; entries are pruned to the most recent 200 per company.
 - Surface the underlying mailer/SMTP error (e.g. gateway rejections such as `554 5.7.1 blocked file type`) in the send dialog instead of a generic "sending failed" message — for invoices and offers.

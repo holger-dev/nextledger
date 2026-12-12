@@ -398,6 +398,11 @@ class SettingsController extends ApiController {
         ?string $invoiceEmailBody = null,
         ?string $closingGreeting = null,
         ?string $signatureName = null,
+        ?string $dunningText1 = null,
+        ?string $dunningText2 = null,
+        ?string $dunningText3 = null,
+        ?string $dunningEmailSubject = null,
+        ?string $dunningEmailBody = null,
     ): JSONResponse {
         $companyId = $this->activeCompanyService->getActiveCompanyId();
         /** @var Texts $texts */
@@ -414,6 +419,11 @@ class SettingsController extends ApiController {
         $texts->setInvoiceEmailBody($invoiceEmailBody);
         $texts->setClosingGreeting($closingGreeting);
         $texts->setSignatureName($signatureName);
+        $texts->setDunningText1($dunningText1);
+        $texts->setDunningText2($dunningText2);
+        $texts->setDunningText3($dunningText3);
+        $texts->setDunningEmailSubject($dunningEmailSubject);
+        $texts->setDunningEmailBody($dunningEmailBody);
         $saved = $this->persistScopedSingleton($this->textsMapper, $texts);
 
         return new JSONResponse($saved);

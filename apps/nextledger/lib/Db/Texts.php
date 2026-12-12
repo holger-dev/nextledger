@@ -20,6 +20,11 @@ class Texts extends Entity {
     public $invoiceEmailBody;
     public $closingGreeting;
     public $signatureName;
+    public $dunningText1;
+    public $dunningText2;
+    public $dunningText3;
+    public $dunningEmailSubject;
+    public $dunningEmailBody;
 
     public function __construct() {
         $this->addType('companyId', 'integer');
@@ -34,5 +39,10 @@ class Texts extends Entity {
         $this->addType('invoiceEmailBody', 'text');
         $this->addType('closingGreeting', 'string');
         $this->addType('signatureName', 'string');
+        $this->addType('dunningText1', 'text');
+        $this->addType('dunningText2', 'text');
+        $this->addType('dunningText3', 'text');
+        $this->addType('dunningEmailSubject', 'text');
+        $this->addType('dunningEmailBody', 'text');
     }
 }

@@ -54,6 +54,7 @@ Kleinunternehmerregelung und Standard-USt.
 - **Per‑company logo** with three PDF layout sizes, plus **document layout settings** (header field visibility, company‑block position, font size)
 - **Configurable closing greeting & signature name** for offer and invoice PDFs
 - **Optional PDF auto‑storage** to Nextcloud Files with overwrite or versioning
+- **Payment tracking & dunning (Mahnwesen)**: overdue invoices are flagged and filterable; create up to three dunning levels per invoice (Zahlungserinnerung, 1./2. Mahnung) with deadline, optional fee, branded PDF, and direct email dispatch
 
 **Email**
 - **Direct email delivery** via Admin SMTP or a Nextcloud Mail account, with a manual mailto fallback — selectable per company
@@ -112,6 +113,13 @@ Configure per company under **Settings → Firma → Dokument-Layout**:
 - A **sidecar XML download** is always available — via the XML button in the invoice list or `GET /api/invoices/{id}/zugferd-xml`. Use it when the recipient wants pure XRechnung XML, or when the hybrid PDF/A‑3 cannot be produced on your host
 - Validation against the [Mustang validator](https://github.com/ZUGFeRD/mustangproject) or [KoSIT XRechnung Validator](https://github.com/itplr-kosit/validator) is recommended before going live
 - After updating, run `composer install --no-dev --prefer-dist` inside `apps/nextledger` to pull `horstoeko/zugferd` and `setasign/fpdi`
+
+### Payment Deadlines & Dunning (Mahnwesen)
+- Open invoices past their due date are flagged **Überfällig** in the invoice list (with days overdue); a switch filters the list to overdue invoices only
+- Per invoice, create up to three dunning levels via the bell icon: **Zahlungserinnerung → 1. Mahnung → 2. Mahnung**, each with a new payment deadline, an optional dunning fee, and an optional free‑text note
+- Dunning PDFs use the company's document layout (logo, language, fonts, footer with bank details) and show the referenced invoice, open amount, fee, total due, and the new deadline
+- Send dunning notices directly by email (editable preview, template placeholders like `{{invoiceNumber}}`, `{{dunningLevel}}`, `{{total}}`, `{{deadline}}`); every attempt appears in the delivery log
+- Intro texts per level and the dunning email template are configurable under **Settings → Texte**; defaults exist in German and English
 
 ### Invoice Numbers
 - Default scheme: `YYYYMMDD-####` (per company, per day)

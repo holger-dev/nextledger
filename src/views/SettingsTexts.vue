@@ -97,6 +97,44 @@
         </div>
       </div>
 
+      <div class="section">
+        <div class="section__header">
+          <h2>{{ t('dunningTextsTitle') }}</h2>
+          <p class="hint">{{ t('dunningTextsHint') }}</p>
+        </div>
+
+        <div class="text-block">
+          <NcTextArea :label="t('dunningText1Label')" :value.sync="form.dunningText1" />
+        </div>
+        <div class="text-block">
+          <NcTextArea :label="t('dunningText2Label')" :value.sync="form.dunningText2" />
+        </div>
+        <div class="text-block">
+          <NcTextArea :label="t('dunningText3Label')" :value.sync="form.dunningText3" />
+        </div>
+
+        <div class="text-block">
+          <p class="text-block__hint">
+            {{ t('dunningPlaceholdersHint') }}
+          </p>
+          <NcTextArea
+            :label="t('dunningEmailSubjectLabel')"
+            :value.sync="form.dunningEmailSubject"
+            :placeholder="t('dunningEmailSubjectPlaceholder')"
+          />
+        </div>
+        <div class="text-block">
+          <p class="text-block__hint">
+            {{ t('dunningPlaceholdersHint') }}
+          </p>
+          <NcTextArea
+            :label="t('dunningEmailBodyLabel')"
+            :value.sync="form.dunningEmailBody"
+            :placeholder="t('dunningEmailBodyPlaceholder')"
+          />
+        </div>
+      </div>
+
       <div class="actions">
         <NcButton type="primary" :disabled="saving" @click="save">
           {{ t('save') }}
@@ -141,6 +179,11 @@ export default {
         invoiceEmailBody: '',
         closingGreeting: '',
         signatureName: '',
+        dunningText1: '',
+        dunningText2: '',
+        dunningText3: '',
+        dunningEmailSubject: '',
+        dunningEmailBody: '',
       },
     }
   },
@@ -170,6 +213,11 @@ export default {
           invoiceEmailBody: safeString(data.invoiceEmailBody),
           closingGreeting: safeString(data.closingGreeting),
           signatureName: safeString(data.signatureName),
+          dunningText1: safeString(data.dunningText1),
+          dunningText2: safeString(data.dunningText2),
+          dunningText3: safeString(data.dunningText3),
+          dunningEmailSubject: safeString(data.dunningEmailSubject),
+          dunningEmailBody: safeString(data.dunningEmailBody),
         }
       } catch (e) {
         this.error = this.t('loadError')
