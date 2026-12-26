@@ -1291,6 +1291,11 @@ export default {
   gap: 0;
 }
 
+/* room for four icons per row, so the seven actions fit in two rows */
+.table:not(.compact) td.actions {
+  min-width: 192px;
+}
+
 .table td.name {
   font-weight: 600;
 }
