@@ -304,7 +304,14 @@ class DunningsController extends ApiController {
             );
             $message->attach($attachment);
         }
-        $this->mailer->send($message);
+        // IMailer::send() does not throw when the mail server rejects a message,
+        // it returns the failed recipients (the reason is in the Nextcloud log).
+        $failedRecipients = $this->mailer->send($message);
+        if (!empty($failedRecipients)) {
+            throw new \RuntimeException(
+                'Der Mailserver hat die Nachricht nicht angenommen (' . implode(', ', $failedRecipients) . '). Details stehen im Nextcloud-Protokoll.'
+            );
+        }
     }
 
     private function sanitizeAttachmentFilename(string $filename): string {

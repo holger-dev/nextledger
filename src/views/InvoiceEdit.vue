@@ -1229,16 +1229,16 @@ export default {
 }
 
 .success {
-  color: var(--color-success, #2d9a4f);
+  color: var(--color-success-text, #2d9a4f);
 }
 
 .error {
-  color: var(--color-error, #b91c1c);
+  color: var(--color-error-text, #b91c1c);
 }
 
 
 .field-error {
-  color: var(--color-error, #b91c1c);
+  color: var(--color-error-text, #b91c1c);
   font-size: 12px;
 }
 

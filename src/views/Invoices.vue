@@ -92,7 +92,7 @@
               <td class="price">{{ formatPrice(invoice.totalCents) }}</td>
               <td>
                 <span v-if="isOverdue(invoice)" class="badge badge--overdue">
-                  {{ t('overdue') }} ({{ overdueDays(invoice) }}&nbsp;{{ t('overdueDays') }})
+                  {{ t('overdue') }} ({{ overdueDays(invoice) }}&nbsp;{{ overdueDays(invoice) === 1 ? t('overdueDay') : t('overdueDays') }})
                 </span>
                 <span v-else>{{ statusLabel(invoice.status) }}</span>
                 <span v-if="dunningLevelOf(invoice)" class="badge badge--dunning">
@@ -938,16 +938,18 @@ export default {
       return this.customerMap.get(id)?.company || '–'
     },
     isOverdue(invoice) {
-      if (!invoice || invoice.status === 'paid' || !invoice.dueDate) {
-        return false
-      }
-      return invoice.dueDate * 1000 < Date.now()
+      return this.overdueDays(invoice) > 0
     },
+    // Full calendar days past the due date; the due date itself is still in time.
     overdueDays(invoice) {
-      if (!this.isOverdue(invoice)) {
+      if (!invoice || invoice.status === 'paid' || !invoice.dueDate) {
         return 0
       }
-      return Math.max(1, Math.floor((Date.now() / 1000 - invoice.dueDate) / 86400))
+      const due = new Date(invoice.dueDate * 1000)
+      const now = new Date()
+      const dueDay = Date.UTC(due.getFullYear(), due.getMonth(), due.getDate())
+      const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
+      return Math.max(0, Math.round((today - dueDay) / 86400000))
     },
     dunningLevelOf(invoice) {
       return this.dunningSummary?.[invoice.id]?.maxLevel || 0
@@ -1012,27 +1014,49 @@ export default {
         this.loadingDunnings = false
       }
     },
+    // Returns null for an empty field and NaN for invalid input.
     parseFeeCents(value) {
-      const normalized = String(value || '').trim().replace(/\./g, '').replace(',', '.')
-      if (normalized === '') {
+      const raw = String(value || '').replace(/[\s€]/g, '')
+      if (raw === '') {
         return null
       }
-      const amount = Number.parseFloat(normalized)
-      if (Number.isNaN(amount) || amount < 0) {
+      const normalized = raw.includes(',')
+        ? raw.replace(/\./g, '').replace(',', '.')
+        : raw
+      return /^\d+(\.\d{1,2})?$/.test(normalized)
+        ? Math.round(Number(normalized) * 100)
+        : NaN
+    },
+    // Stored as UTC midnight, like invoice dates, so PDFs show the same day.
+    // Returns null for an empty field and NaN for invalid input.
+    parseDeadline(value) {
+      const raw = String(value || '').trim()
+      if (raw === '') {
         return null
       }
-      return Math.round(amount * 100)
+      const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw)
+      if (!match) {
+        return NaN
+      }
+      const time = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+      return new Date(time).toISOString().slice(0, 10) === raw ? time / 1000 : NaN
     },
     async createDunningNow() {
       if (!this.dunningTarget) {
+        return
+      }
+      const deadline = this.parseDeadline(this.dunningDeadline)
+      const feeCents = this.parseFeeCents(this.dunningFee)
+      if (Number.isNaN(deadline) || Number.isNaN(feeCents)) {
+        this.dunningError = this.t(Number.isNaN(deadline) ? 'dunningDeadlineInvalid' : 'dunningFeeInvalid')
         return
       }
       this.creatingDunning = true
       this.dunningError = ''
       try {
         await createDunning(this.dunningTarget.id, {
-          deadline: this.dunningDeadline ? this.dateInputToUnix(this.dunningDeadline) : null,
-          feeCents: this.parseFeeCents(this.dunningFee),
+          deadline,
+          feeCents,
           note: this.dunningNote || null,
         })
         this.dunningNote = ''
@@ -1192,8 +1216,9 @@ export default {
 }
 
 .filter-group {
-  min-width: 200px;
-  flex: 1 1 220px;
+  /* NcSelect has a fixed minimum width of 260px */
+  min-width: 260px;
+  flex: 1 1 260px;
 }
 
 .filter-group--switch {
@@ -1214,7 +1239,7 @@ export default {
 
 .badge--overdue {
   background: rgba(185, 28, 28, 0.12);
-  color: var(--color-error, #b91c1c);
+  color: var(--color-error-text, #b91c1c);
 }
 
 .badge--dunning {
@@ -1262,8 +1287,8 @@ export default {
   white-space: nowrap;
 }
 
-.table td.actions > * {
-  margin-left: 8px;
+.table td.actions {
+  gap: 0;
 }
 
 .table td.name {
@@ -1288,7 +1313,7 @@ export default {
 }
 
 .error {
-  color: var(--color-error, #b91c1c);
+  color: var(--color-error-text, #b91c1c);
 }
 
 .actions {
@@ -1360,7 +1385,7 @@ export default {
 }
 
 .success {
-  color: var(--color-success, #2d9a4f);
+  color: var(--color-success-text, #2d9a4f);
 }
 
 @media (max-width: 900px) {

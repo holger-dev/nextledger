@@ -433,17 +433,17 @@ export default {
 }
 
 .status-sent {
-  color: var(--color-success, #2d7b41);
+  color: var(--color-success-text, #2d7b41);
   font-weight: 600;
 }
 
 .status-failed {
-  color: var(--color-error, #b91c1c);
+  color: var(--color-error-text, #b91c1c);
   font-weight: 600;
 }
 
 .log-error {
-  color: var(--color-error, #b91c1c);
+  color: var(--color-error-text, #b91c1c);
   font-size: 12px;
   overflow-wrap: anywhere;
   background: var(--color-background-dark, #f7f9fb);
@@ -455,11 +455,11 @@ export default {
 }
 
 .success {
-  color: var(--color-success, #2d9a4f);
+  color: var(--color-success-text, #2d9a4f);
 }
 
 .error {
-  color: var(--color-error, #b91c1c);
+  color: var(--color-error-text, #b91c1c);
 }
 
 @media (max-width: 900px) {

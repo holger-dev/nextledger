@@ -10,9 +10,10 @@
 - **Dunning PDFs** use the same per-company layout as invoices and offers (logo, company block, document language, fonts, footer with bank details) and list the referenced invoice, the open amount, the fee, the total due, and the new payment deadline. PDFs are auto-stored in Files when PDF backup is enabled.
 - **Direct email dispatch** of dunning notices with editable recipients/subject/body, template placeholders (`{{invoiceNumber}}`, `{{dunningLevel}}`, `{{total}}`, `{{deadline}}`, …), and full integration with the delivery log (Versandprotokoll) including surfaced SMTP errors.
 - **Configurable texts**: intro texts per dunning level and the dunning email subject/body template can be customized per company under Settings → Texte; empty fields fall back to sensible defaults in the company's document language (DE/EN).
+- Invoices count as overdue from the day after the due date.
+- **Fix**: mails rejected by the SMTP server were reported and logged as "sent" (invoices, offers, dunning notices). They are now shown and logged as failed.
+- **Fix**: error and success messages were barely readable on Nextcloud 32 and later.
 - Schema: migration `Version0026Date20261212` adds the `nl_dunning` table and five text columns on `nl_texts`.
-
-## 1.7.3
 
 ## 1.7.3
 - Add an **email delivery log**: every direct-send attempt (invoice and offer, success and failure) is recorded per company and shown under Settings → E-Mailverhalten → Versandprotokoll, including the mail server's error message. Migration `Version0025Date20260924` creates `nl_mail_log`; entries are pruned to the most recent 200 per company.
