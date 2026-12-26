@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+## 1.8.1
+- **Fix**: saving Settings → Texte failed with a server error in 1.8.0, because the columns for the dunning texts were never created. Migration `Version0027Date20261226` adds them to `nl_settings_texts`.
+
 ## 1.8.0
 **Zahlungsfristen & Mahnwesen** — invoices can now be tracked past their due date and dunned directly from NextLedger.
 
@@ -13,7 +16,7 @@
 - Invoices count as overdue from the day after the due date.
 - **Fix**: mails rejected by the SMTP server were reported and logged as "sent" (invoices, offers, dunning notices). They are now shown and logged as failed.
 - **Fix**: error and success messages were barely readable on Nextcloud 32 and later.
-- Schema: migration `Version0026Date20261212` adds the `nl_dunning` table and five text columns on `nl_texts`.
+- Schema: migration `Version0026Date20261212` adds the `nl_dunning` table.
 
 ## 1.7.3
 - Add an **email delivery log**: every direct-send attempt (invoice and offer, success and failure) is recorded per company and shown under Settings → E-Mailverhalten → Versandprotokoll, including the mail server's error message. Migration `Version0025Date20260924` creates `nl_mail_log`; entries are pruned to the most recent 200 per company.
